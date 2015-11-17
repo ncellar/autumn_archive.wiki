@@ -1,20 +1,19 @@
 Every parsing expression or rule name in an Autumn grammar can be followed by a
-capture suffix annotating it. This suffix indicates that the expression needs to
-be treated specially in order to build the parse tree.
+capture suffix. This suffix indicates that the expression needs to be treated
+specially in order to build the parse tree.
 
 # Parse Tree Construction
 
 Autumn does not automatically generate a parse tree. You have to explicitly
 select which parsing expressions are going to create a node in the parse tree.
 This allows you to structure your grammar as you wish without having to worry
-about what the parse tree will look like. By removing uneeded parse tree nodes,
-it also makes parsing more efficient and simplifies the code that will work on
-the parse tree.
+about what the parse tree will look like. Removing uneeded parse tree nodes also
+improves efficiency and simplifies parse tree visitors.
 
-While the parse is in progress, the parser maintains a current parse tree node.
-Each new parse node that is created is added as a child of the current node,
-then becomes the current node itself. Whenever the parsing expression associated
-with the node has finished parsing, the old node is restored as current.
+The parser maintains a current parse tree node. Each created node is added as a
+child of the current node, then becomes the current node itself. Whenever the
+parsing expression associated with the node finishes parsing, the old node
+is restored as current.
 
 Of course, if an expression fails, all the nodes created underneath it are
 discarded. The parser initializes the parse tree with a root node.
@@ -22,9 +21,9 @@ discarded. The parser initializes the parse tree with a root node.
 Much like the current node, the parser also maintain a "current name", which is
 the name that will be assigned to new nodes. Whenever a new node becomes
 current, the current name is discarded, and restored whenever the parsing
-expression finishes parsing.
+expression associated to the node finishes parsing.
 
-Similarly, the parser maintains a current set of (textual) tags to apply to new
+Similarly, the parser maintains a current set of textual tags to apply to new
 nodes. This set is discarded/restored at the same time as the current name.
 
 # Capture Suffix Components
@@ -62,7 +61,7 @@ This example creates a node named "foo":
 This example creates two nodes named "foo":
 
     S = A X - foo B ;
-    X = C Y: Z: D ; // 
+    X = C Y: Z: D ;
 
 Only a single dash component can appear in the capture suffix.
 
@@ -79,8 +78,8 @@ This example creates a node with tag "bar":
 
     S = A X :~ bar B ;
 
-This examples creates a node with tags "bar" and "y" and a node with with tags
-"bar" and "z":
+This examples creates a node with tags "bar" and "y" and a node with tags "bar"
+and "z":
 
     S = A X ~ bar B ;
     X = C Y :~ y Z :~ z D ;
@@ -90,24 +89,34 @@ multiple tags will be added.
 
 ## Hash (group)
 
-A hash (#) must be followed by an identifier. A hash component has the same
-effect as a dash component. The difference is one of intent.
+A hash (#) must be followed by an identifier. If combined with a colon
+component, it indicates that the created node must be added to a logical group
+whose name is the identifier. If appearing without a colon component, it
+indicates that all nodes appearing within the scope of the annotated parsing
+expression will be part of such a group.
 
-The hash indicates that target nodes (either the one created by a colon
-component annontating the parsing expression, or nodes creating within the scope
-of that parsing expression) should be added to a group named with the
-identifier. Currently this means that each of those nodes will be named after
-the identifier.
+Currently, the way to make a node part of a group is to set its name to that of
+the group. This means that the hash and dash components are functionally
+identical. However, this is subject to change, so you shouldn't rely on it.
 
-While the dash should be used to name things that are unique (e.g. the body of a
-while loop), the hash should be used to name things that are going to be
-repeated (e.g. a parameter in a function call).
+Hash and dash express a different intent. The dash should be used to name things
+that are unique (e.g. the body of a while loop), while the hash should be used
+to name things that are going to be repeated (e.g. a parameter in a function
+call).
 
 The following example defines the syntax of a while loop. We use the dash to
-name the condition, which is unique, and a hash to name the statements, of which
-there can be many.
+name the condition, which is unique, and a hash to group the statements, of
+which there can be many.
 
     While = "while" Cond - cond "{" (Statement # statements)* "}"
+
+Note that disjoint hashes might still be combined, for instance:
+
+    X = (Y :# ys Z | Y :# ys | Z)* ;
+
+In this example, there will be a single group `ys` containing all the `Y` nodes
+despite the fact that two hashes appear, and that they appear within a
+repetition.
 
 Just like dash components, there can only be a single hash component. Hash and
 dash components cannot be combined.
@@ -150,12 +159,12 @@ This is equivalent to:
 
 The capture system is very flexible. However, because of the scoping mechanism,
 it's sometimes hard to keep track of which nodes can get which names and which
-tags. To help stay organized, here a couple guidelines.
+tags. To help stay organized, here are a couple guidelines.
 
 Names (introduced by dashes and hashes) are best thought of as accessors:
 handles used to retrieve a single sub-node (dash) or a group of them (hashes).
 As such, dashes and hashes should usually appear on the right hand side of
-rules: it should be up to the containing node to chose the accessors.
+rules: it should be up to the containing node to choose the accessors.
 
 Tags, on the other hand, can be thought of as indicating the nature of a node.
 The fact that a node can have multiple tags can be used to simulate a class
@@ -178,10 +187,10 @@ commas".
 A few more comments about the example.
 
 First, you can see that we put captures (the colons) on some rule definitions.
-We could have achieved the same effect by putting a capture on the Expression
-rule, but it's generally a good idea to put the captures as low in the hierarchy
-as possible. It ensures no unwanted captures will be introduced or desired
-captures lost as the grammar is being refactored.
+We could have achieved the same effect by putting a capture on the `Expression`
+rule definition, but it's generally a good idea to put the captures as low in
+the hierarchy as possible. It ensures no unwanted captures will be introduced or
+desired captures lost as the grammar is being refactored.
 
 If you think of captures + names as a sort of data structure (think C struct or
 Java class), this way of doing is also more intuitive.
@@ -198,4 +207,5 @@ sometimes it isn't specific enough. This is especially true for dash components
 where the name is often related to the function of the node within the rule
 rather than to its nature.
 
-Of course, these are guideline, not set rules, and so there are exceptions!
+Of course, these are guideline, not rules set in stone, and so there are
+exceptions!
